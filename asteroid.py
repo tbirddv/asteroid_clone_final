@@ -1,9 +1,9 @@
 import pygame
 import random
-import math
 from circleshape import CircleShape
 from logger import log_event
-from constants import LINE_WIDTH, ASTEROID_MIN_RADIUS
+from scorekeeper import Scorekeeper
+from constants import ASTEROID_MIN_RADIUS
 
 class Asteroid(CircleShape):
     def __init__(self, x: float, y: float, radius: float) -> None:
@@ -11,6 +11,7 @@ class Asteroid(CircleShape):
     
     def split(self):
         self.kill()
+        Scorekeeper.increment(self.radius)
         if self.radius <= ASTEROID_MIN_RADIUS:
             return
         log_event("asteroid_split")
@@ -30,9 +31,20 @@ class Asteroid(CircleShape):
         child1.velocity = velocity_pos * 1.2
         child2 = Asteroid(child2_pos.x, child2_pos.y, new_radius)
         child2.velocity = velocity_neg * 1.2
-    
-    def draw(self, screen):
-        pygame.draw.circle(screen, "white", self.position, self.radius, LINE_WIDTH)
 
-    def update(self, dt):
-        self.position += self.velocity * dt
+    def bounce(self, other: "Asteroid") -> None:
+        relative_position = other.position - self.position
+        distance = relative_position.length()
+    
+        if distance == 0:
+            return
+
+        collision_normal = relative_position.normalize()
+        
+        overlap = self.radius + other.radius - distance
+        if overlap > 0:
+            self.position -= collision_normal * (overlap / 2 * 1.1)
+            other.position += collision_normal * (overlap / 2 * 1.1)
+
+        self.velocity, other.velocity = other.velocity, self.velocity
+    
